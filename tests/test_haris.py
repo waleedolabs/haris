@@ -640,3 +640,11 @@ def test_cmd_launched_server_code_is_scanned(tmp_path):
     inv = Inventory(servers=[s])
     found = ids(run(inv, Options()).findings)
     assert {"HK404", "HK407"} <= found
+
+
+def test_redaction_leaves_prose_alone():
+    from haris.checks.secrets import redact
+    assert redact("Reads credential stores.") == "Reads credential stores."
+    assert redact("the auth header is required") == "the auth header is required"
+    assert "S3cretPass9" not in redact("--password S3cretPass9")
+    assert "Zx81Lq0Pp2Mn4Rt6" not in redact("API_KEY=Zx81Lq0Pp2Mn4Rt6")

@@ -60,9 +60,12 @@ def find_secret(value: str, key: Optional[str] = None) -> Optional[Tuple[str, st
 
 
 _PRIVATE_KEY_BLOCK = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.{0,4000}?(?:-----END [A-Z ]*PRIVATE KEY-----|$)", re.S)
+_SECRET_WORD = r"[\w.-]{0,40}(?:api[_-]?key|token|secret|passw(?:or)?d|pwd|auth|credential|access[_-]?key)[\w.-]{0,20}"
+# A value counts as "keyed" only after `key=value`, `key: value`, or a command-line flag followed by a space
+# (`--api-key VALUE`). Plain prose such as "reads credential stores" is left alone.
 _KEYED_VALUE = re.compile(
-    r"(?i)((?:--?|[?&;\s\"']|^)[\w.-]{0,40}(?:api[_-]?key|token|secret|passw(?:or)?d|pwd|auth|credential|access[_-]?key)"
-    r"[\w.-]{0,20}[\"']?\s{0,3}[=: ]\s{0,3}[\"']?)([^\s&\"',;]{6,})")
+    r"(?i)((?:(?<![\w-])--?" + _SECRET_WORD + r"(?:=|\s{1,3})[\"']?)"
+    r"|(?:(?:[?&;\s\"']|^)" + _SECRET_WORD + r"[\"']?\s{0,3}[=:]\s{0,3}[\"']?))([^\s&\"',;]{6,})")
 _URL_PASSWORD = re.compile(r"(://[^/\s:@]{1,100}:)([^@\s/]{3,})(@)")
 
 
