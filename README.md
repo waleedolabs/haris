@@ -142,7 +142,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: waleedolabs/haris@v0.1.0
+      - uses: waleedolabs/haris@main   # or pin a release tag / commit SHA
         with:
           fail-on: high
 ```

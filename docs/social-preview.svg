@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b0f17"/>
+      <stop offset="1" stop-color="#151a2b"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a78bfa"/>
+      <stop offset="1" stop-color="#6d28d9"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#ffffff" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#grid)"/>
+
+  <!-- shield -->
+  <g transform="translate(96 150)">
+    <path d="M110 0 L220 40 V140 C220 215 172 268 110 300 C48 268 0 215 0 140 V40 Z" fill="url(#shield)"/>
+    <path d="M110 22 L200 55 V140 C200 203 162 248 110 276 Z" fill="#ffffff" fill-opacity="0.10"/>
+    <path d="M62 150 L98 186 L162 112" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <g font-family="Inter, DejaVu Sans, sans-serif">
+    <text x="384" y="238" fill="#ffffff" font-size="112" font-weight="800" letter-spacing="-3">Haris</text>
+    <text x="384" y="300" fill="#c4b5fd" font-size="34" font-weight="600">Security scanner for MCP servers,</text>
+    <text x="384" y="344" fill="#c4b5fd" font-size="34" font-weight="600">Claude Code plugins &amp; agent skills</text>
+    <text x="384" y="404" fill="#94a3b8" font-size="24">Malicious packages · CVEs · leaked keys ·</text>
+    <text x="384" y="438" fill="#94a3b8" font-size="24">hidden prompt injection · rug pulls</text>
+  </g>
+
+  <g font-family="DejaVu Sans Mono, monospace">
+    <rect x="96" y="512" width="760" height="58" rx="12" fill="#0d1117" stroke="#30363d"/>
+    <text x="122" y="550" fill="#7d8590" font-size="24">$</text>
+    <text x="150" y="550" fill="#e6edf3" font-size="24">/plugin marketplace add waleedolabs/haris</text>
+  </g>
+  <g font-family="Inter, DejaVu Sans, sans-serif" font-size="22" fill="#94a3b8">
+    <text x="1184" y="534" text-anchor="end">Zero dependencies · MIT</text>
+    <text x="1184" y="566" text-anchor="end">github.com/waleedolabs/haris</text>
+  </g>
+</svg>
