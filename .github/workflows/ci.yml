@@ -5,15 +5,22 @@ on:
   pull_request:
 permissions:
   contents: read
+concurrency:  # a newer push cancels the older run instead of queueing behind it
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   test:
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.12", "3.13"]
-        include:  # 3.9 is end-of-life and missing from the newest Ubuntu image; keep testing it elsewhere
+        include:
+          # macOS runners are scarce on free accounts: test the oldest and newest Python only.
+          # 3.9 is end-of-life and missing from the newest Ubuntu image.
           - { os: macos-latest, python: "3.9" }
+          - { os: macos-latest, python: "3.13" }
           - { os: windows-latest, python: "3.9" }
     runs-on: ${{ matrix.os }}
     env:
