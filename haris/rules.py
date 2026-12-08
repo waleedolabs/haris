@@ -82,6 +82,10 @@ _RULES = [
          "The client approves MCP servers or tool calls without asking you, so a cloned repo or a "
          "poisoned tool can act without a prompt.",
          "Turn the setting off and approve servers and tools one by one."),
+    Rule("HC209", Severity.INFO, "Runs a command automatically (hook)",
+         "A plugin or settings file runs this command on its own whenever the named agent event happens "
+         "(for example at every session start), without you calling it.",
+         "Make sure you trust the plugin; its hook scripts were scanned too."),
     Rule("HC208", Severity.HIGH, "Agent permission checks bypassed",
          "The client is configured to skip permission prompts entirely.",
          "Use the default permission mode and allow specific tools instead."),

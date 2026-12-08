@@ -11,7 +11,7 @@ from typing import List, Optional
 from . import __version__, lockfile, rules
 from .discovery import discover
 from .models import Severity
-from .report import render_json, render_markdown, render_sarif, render_terminal
+from .report import render_agent, render_hook, render_json, render_markdown, render_sarif, render_terminal
 from .report.terminal import render_inventory, use_color
 from .scanner import Options, load_ignore_file, probe_all, run
 
@@ -38,7 +38,10 @@ def _add_scan_args(p: argparse.ArgumentParser) -> None:
                    help="with --probe: also start servers defined inside the scanned folders (runs their code!)")
     p.add_argument("--timeout", type=float, default=20.0, help="seconds to wait for each probed server (default 20)")
     p.add_argument("--lock", type=Path, default=None, help="lockfile path (default ~/.haris/haris.lock.json)")
-    p.add_argument("-f", "--format", choices=("text", "json", "sarif", "markdown"), default="text")
+    p.add_argument("--claude", action="store_true",
+                   help="only check what Claude Desktop and Claude Code load (their servers, plugins, skills, CLAUDE.md)")
+    p.add_argument("-f", "--format", choices=("text", "json", "sarif", "markdown", "agent"), default="text",
+                   help="agent = safe for an AI agent to read (withholds quoted text from scanned files)")
     p.add_argument("-o", "--output", type=Path, help="write the report to a file")
     p.add_argument("--min-severity", default="low", help="hide findings below this level in text output (default low)")
     p.add_argument("--fail-on", default="high",
@@ -67,6 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
     pin = sub.add_parser("pin", help="probe servers and record their tool definitions in the lockfile")
     pin.add_argument("paths", nargs="*", type=Path)
     pin.add_argument("--no-user", action="store_true")
+    pin.add_argument("--claude", action="store_true", help="only Claude Desktop and Claude Code servers")
     pin.add_argument("--timeout", type=float, default=20.0)
     pin.add_argument("--trust-project", action="store_true",
                      help="also start servers defined inside the given folders (runs their code!)")
@@ -76,7 +80,11 @@ def build_parser() -> argparse.ArgumentParser:
     ls = sub.add_parser("list", help="show what Haris found, without checking it")
     ls.add_argument("paths", nargs="*", type=Path)
     ls.add_argument("--no-user", action="store_true")
+    ls.add_argument("--claude", action="store_true", help="only what Claude Desktop and Claude Code load")
     ls.add_argument("--no-color", action="store_true")
+
+    hk = sub.add_parser("hook", help="Claude Code SessionStart hook: quick Claude-only check, silent when clean")
+    hk.add_argument("--project", type=Path, default=None, help="project folder (default $CLAUDE_PROJECT_DIR or cwd)")
 
     rl = sub.add_parser("rules", help="list every rule, or explain one (haris rules HT301)")
     rl.add_argument("rule", nargs="?")
@@ -111,7 +119,7 @@ def cmd_scan(a: argparse.Namespace) -> int:
         progress = lambda m: sys.stderr.write(f"\r\033[2K  … {m}") or sys.stderr.flush()  # noqa: E731
     if a.probe and not a.quiet:
         sys.stderr.write("  note: --probe starts each configured server, exactly as your AI client would.\n")
-    inv = discover(paths, include_user)
+    inv = discover(paths, include_user, only_claude=a.claude)
     ignore = list(a.ignore) + load_ignore_file([Path.home() / ".haris" / "ignore"])
     folder_ignore = [] if a.no_ignore_file else load_ignore_file([p for p in paths if p.is_dir()])
     opts = Options(probe=a.probe, probe_timeout=a.timeout, lock_path=a.lock, ignore=ignore, folder_ignore=folder_ignore,
@@ -125,6 +133,8 @@ def cmd_scan(a: argparse.Namespace) -> int:
         text = render_sarif(result, Path.cwd())
     elif a.format == "markdown":
         text = render_markdown(result)
+    elif a.format == "agent":
+        text = render_agent(result)
     else:
         text = render_terminal(result, color=color, min_severity=min_sev)
     if a.output:
@@ -143,7 +153,7 @@ def cmd_scan(a: argparse.Namespace) -> int:
 
 def cmd_pin(a: argparse.Namespace) -> int:
     paths, include_user = _targets(a.paths, a.no_user)
-    inv = discover(paths, include_user)
+    inv = discover(paths, include_user, only_claude=a.claude)
     servers = [s for s in inv.servers if a.trust_project or not s.from_scanned_folder]
     held = len(inv.servers) - len(servers)
     if held:
@@ -165,8 +175,28 @@ def cmd_pin(a: argparse.Namespace) -> int:
 
 def cmd_list(a: argparse.Namespace) -> int:
     paths, include_user = _targets(a.paths, a.no_user)
-    inv = discover(paths, include_user)
+    inv = discover(paths, include_user, only_claude=a.claude)
     sys.stdout.write(render_inventory(inv, color=use_color() and not a.no_color))
+    return EXIT_OK
+
+
+def cmd_hook(a: argparse.Namespace) -> int:
+    """Never blocks or breaks the session: any error is swallowed and the hook stays silent."""
+    import os
+    try:
+        try:
+            sys.stdin.close()  # the hook's JSON input is not needed
+        except Exception:  # noqa: BLE001
+            pass
+        project = a.project or Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path.cwd())
+        paths = [project] if project.resolve() != Path.home().resolve() else []
+        inv = discover(paths, include_user=True, only_claude=True)
+        result = run(inv, Options(ignore=load_ignore_file([Path.home() / ".haris" / "ignore"])))
+        out = render_hook(result)
+        if out:
+            sys.stdout.write(out + "\n")
+    except Exception:  # noqa: BLE001
+        pass
     return EXIT_OK
 
 
@@ -198,13 +228,14 @@ def _setup_console() -> None:
 def main(argv: Optional[List[str]] = None) -> int:
     _setup_console()
     argv = list(sys.argv[1:] if argv is None else argv)
-    known = {"scan", "pin", "list", "rules", "-h", "--help", "--version"}
+    known = {"scan", "pin", "list", "rules", "hook", "-h", "--help", "--version"}
     if not argv or argv[0] not in known:
         argv = ["scan"] + argv
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        handler = {"scan": cmd_scan, "pin": cmd_pin, "list": cmd_list, "rules": cmd_rules}[args.command]
+        handler = {"scan": cmd_scan, "pin": cmd_pin, "list": cmd_list, "rules": cmd_rules,
+                   "hook": cmd_hook}[args.command]
         return handler(args)
     except KeyboardInterrupt:
         return 130

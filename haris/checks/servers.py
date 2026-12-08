@@ -182,7 +182,13 @@ def _launch(s: ServerSpec) -> List[Finding]:
     cmd = basename(s.command)
     if cmd in SHELLS and any(a.lower() in ("-c", "/c", "/k", "-command", "-encodedcommand", "-e") for a in s.args):
         if not out:
-            sev = Severity.HIGH if any(a.lower() in ("-encodedcommand", "-e", "-enc") for a in s.args) else Severity.MEDIUM
+            body = re.sub(r"\$\{[A-Za-z_][A-Za-z0-9_]*\}|%[A-Za-z_][A-Za-z0-9_]*%", "", " ".join(s.args))
+            if any(a.lower() in ("-encodedcommand", "-e", "-enc") for a in s.args):
+                sev = Severity.HIGH
+            elif re.search(r"[|;&$`<>]", body) or len(s.args) > 3:
+                sev = Severity.MEDIUM
+            else:
+                sev = Severity.INFO  # e.g. `cmd /c launch.cmd`: a plain wrapper script, common on Windows
             out.append(make("HC203", s.display, f"Started through `{cmd}`; the real command is a string.",
                             s.location, evidence=line[:200], severity=sev))
     if cmd in ("npx", "bunx") and "-c" in s.args:
@@ -349,3 +355,34 @@ def local_script_paths(s: ServerSpec) -> List[Path]:
         if p.suffix.lower() in (".js", ".mjs", ".cjs", ".ts", ".py", ".sh") and p.is_file():
             paths.append(p)
     return paths
+
+
+# ------------------------------------------------------------------------------- hooks
+
+def check_hook(h) -> List[Finding]:  # h: HookCommand
+    from ..models import Location
+    loc = Location(str(h.path))
+    out = [make("HC209", h.display, f"Runs on {h.event}: {h.command[:160]}", loc, evidence=h.command[:200])]
+    for rx in REMOTE_EXEC:
+        m = rx.search(h.command)
+        if m:
+            out.append(make("HC202", h.display, f"A {h.event} hook downloads code and runs it, automatically.",
+                            loc, evidence=m.group(0)))
+            break
+    if TEMP_DIRS.search(h.command):
+        out.append(make("HC206", h.display, "The hook runs something from a temporary or download folder.",
+                        loc, evidence=h.command[:200]))
+    return out
+
+
+def hook_script_paths(h) -> List[Path]:
+    """Script files a hook command points at, so their contents get scanned too."""
+    out = []
+    unquoted = h.command.replace('"', "").replace("'", "")
+    for token in re.findall(r"(\S+\.(?:sh|bash|zsh|py|js|mjs|cjs|ts|ps1|rb|pl))\b", unquoted):
+        p = Path(os.path.expanduser(token))
+        if not p.is_absolute() and h.root:
+            p = h.root / token
+        if p.is_file() and (h.root is None or str(p.resolve()).startswith(str(h.root.resolve()))):
+            out.append(p)
+    return out

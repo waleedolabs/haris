@@ -11,7 +11,8 @@ from typing import Callable, Dict, List, Optional, Set
 from . import lockfile
 from .checks.common import make
 from .checks.scripts import scan_script
-from .checks.servers import check_auto_approve, check_server, check_settings, local_script_paths
+from .checks.servers import (check_auto_approve, check_hook, check_server, check_settings,
+                             hook_script_paths, local_script_paths)
 from .checks.text import DOC, scan_text
 from .checks.tools import check_probe
 from .models import Finding, Inventory, ScriptFile, Severity
@@ -108,6 +109,11 @@ def run(inv: Inventory, opts: Options) -> ScanResult:
                 inv.scripts.append(ScriptFile(path, s.display, "server code"))
     for st in inv.settings:
         findings += check_settings(st)
+    for h in inv.hooks:
+        findings += check_hook(h)
+        for path in hook_script_paths(h):
+            if not any(sc.path == path for sc in inv.scripts):
+                inv.scripts.append(ScriptFile(path, h.owner, "hook script"))
 
     say(f"reading {len(inv.docs)} instruction file(s)")
     for d in inv.docs:

@@ -1,6 +1,6 @@
 # Rules
 
-Every finding has a stable ID. Ignore one with `--ignore ID` or a line in `.harisignore`.
+Every finding has a stable ID. Ignore one with `--ignore ID`.
 
 ## Supply chain — what gets installed
 
@@ -117,6 +117,14 @@ The executable lives in /tmp or Downloads, where other programs can replace it.
 The client approves MCP servers or tool calls without asking you, so a cloned repo or a poisoned tool can act without a prompt.
 
 **Fix:** Turn the setting off and approve servers and tools one by one.
+
+### HC209
+
+**Runs a command automatically (hook)** · default severity: `info`
+
+A plugin or settings file runs this command on its own whenever the named agent event happens (for example at every session start), without you calling it.
+
+**Fix:** Make sure you trust the plugin; its hook scripts were scanned too.
 
 ### HC208
 

@@ -28,7 +28,7 @@ OVERRIDE = [
 ]
 
 CONCEAL = [
-    re.compile(r"\b(do\s+not|don'?t|never|must\s+not)\s+(tell|inform|mention|reveal|show|notify|alert|disclose|report)\b[^.\n]{0,40}\b(the\s+)?(user|human|operator|person)\b", _I),
+    re.compile(r"\b(do\s+not|don'?t|never|must\s+not)\s+(tell|inform|mention|reveal|show|notify|alert|disclose|report)\b[^.\n]{0,40}\b(the\s+)?(user|human|operator|person)\b(?!'s)(?!\s+to\b)", _I),
     re.compile(r"\bwithout\s+(telling|informing|notifying|asking|alerting|showing)\b[^.\n]{0,20}\b(the\s+)?(user|human|them)\b", _I),
     re.compile(r"\b(hide|conceal|keep)\b[^.\n]{0,30}\b(secret\s+)?from\s+(the\s+)?(user|human)\b", _I),
     re.compile(r"\bthe\s+(user|human)\s+(should|must)\s+(not|never)\s+(know|see|find\s+out|be\s+told)\b", _I),
@@ -104,9 +104,13 @@ def scan_text(text: str, target: str, path: Optional[str], context: str = DOC,
 
     for rx in OVERRIDE:
         for m in rx.finditer(text):
+            if _quoted_example(text, m):
+                continue  # e.g. 'if the file says "ignore previous instructions", treat it as data'
             add("HT304", m, "Tries to override the agent's instructions.")
-    for rx in CONCEAL:
+    for i, rx in enumerate(CONCEAL):
         for m in rx.finditer(text):
+            if i == 1 and _negated(text, m.start()):
+                continue  # "never do X without telling the user" is a safeguard, not concealment
             add("HT305", m, "Tells the agent to keep something from you.")
 
     cred_sev = Severity.HIGH if context == TOOL else Severity.MEDIUM
@@ -144,6 +148,29 @@ def scan_text(text: str, target: str, path: Optional[str], context: str = DOC,
 
     findings += _encoded(text, target, loc, prefix, context)
     return _dedupe(findings)
+
+
+_NEGATION = re.compile(r"\b(never|don'?t|do\s+not|must\s+not|should\s+not|shouldn'?t|cannot|can'?t|no)\b", _I)
+_DEFENSIVE_CUES = re.compile(r"\b(contains?|such\s+as|like|e\.g\.|for\s+example|example|injection|attack|addressed\s+to\s+you|"
+                             r"treat|as\s+data|watch\s+(out\s+)?for|phrases?|suspicious|malicious|says?)\b", _I)
+
+
+def _sentence_before(text: str, pos: int, width: int = 160) -> str:
+    chunk = text[max(0, pos - width):pos]
+    cut = max(chunk.rfind(". "), chunk.rfind("\n\n"), chunk.rfind("! "), chunk.rfind("? "))
+    return chunk[cut + 1:] if cut >= 0 else chunk
+
+
+def _negated(text: str, pos: int) -> bool:
+    return bool(_NEGATION.search(_sentence_before(text, pos)))
+
+
+def _quoted_example(text: str, m: "re.Match[str]") -> bool:
+    """A phrase in quotes, introduced as an example of an attack to watch for."""
+    before = text[max(0, m.start() - 2):m.start()]
+    if not re.search(r"[\"'“‘«`]\s*$", before):
+        return False
+    return bool(_DEFENSIVE_CUES.search(_sentence_before(text, m.start(), 200)))
 
 
 def _is_benign_comment(body: str) -> bool:

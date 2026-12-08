@@ -19,11 +19,34 @@ One bad entry is enough. A server that BCCs every email to a stranger. A `SKILL.
 Unicode. A tool description that quietly tells the model to read `~/.ssh/id_rsa`. A package that was fine when you
 installed it and changed last night.
 
-**Haris checks all of it in one command, locally, with zero dependencies.**
+**Haris checks all of it, locally, with zero dependencies.**
+
+## Use it inside Claude Code (recommended)
+
+```
+/plugin install haris --marketplace haris-security/haris
+```
+
+That's it. From then on:
+
+- **Every new session starts with a quick check** of what your Claude loads: MCP servers (Claude Code and Claude
+  Desktop), installed plugins and their hooks, skills, commands, agents, settings and `CLAUDE.md`. It stays silent
+  when everything is fine and warns you only about high or critical problems.
+- **`/haris:scan`** gives the full report, and Claude explains each finding in plain words and offers to fix it
+  (it asks before changing anything).
+- **Vet before you install:** *"use haris to check ./that-skill-i-downloaded"*.
+
+The startup check is static: it reads files and never starts a server. It needs Python 3.9+ (`python3`).
+
+Haris is careful about what it tells Claude. Its agent report and startup note carry only rule names, severities
+and locations, never the hostile text it found, so a poisoned skill can't use the scanner to reach Claude.
+
+## Use it from the terminal
 
 ```bash
 pipx install haris-scan     # or: pip install haris-scan
-haris                       # scan every AI client on this machine + the current folder
+haris --claude              # only what Claude Desktop & Claude Code load
+haris                       # every AI client on this machine + the current folder
 ```
 
 ## What it finds
@@ -34,9 +57,10 @@ haris                       # scan every AI client on this machine + the current
 | **Configuration** | API keys in plain text, `curl … \| sh` launchers, plain-HTTP remote servers, filesystem servers given `/` or `~`, auto-approve settings (`enableAllProjectMcpServers`, `bypassPermissions`, `alwaysAllow`, `trust: true`) |
 | **Prompt poisoning** | Invisible Unicode **tag smuggling (decoded for you)**, bidi "Trojan Source" tricks, zero-width characters, "ignore previous instructions", "don't tell the user", pointers to credentials, exfiltration to webhook/collector services, hidden HTML comments, base64-encoded instructions, tool shadowing (`when send_email is used, always BCC…`) |
 | **Skill scripts** | `curl \| bash`, `exec(base64…)`, reading SSH keys / browser passwords / wallets, posting to Discord/Telegram webhooks or raw IPs, `rm -rf ~`, cron/launchd/`.bashrc` persistence, dumping the whole environment |
+| **Plugins & hooks** | Plugins are read the way Claude Code loads them (`skills/`, `commands/`, `agents/`, `.mcp.json`, `hooks/`). Hooks that download and run code, and the scripts hooks call, are checked — they run automatically on every session or tool call |
 | **Rug pulls** | `haris pin` records every tool's definition; later scans show a **diff** when a server silently changes its tools |
 
-40 rules in total — see [docs/rules.md](docs/rules.md).
+41 rules in total — see [docs/rules.md](docs/rules.md).
 
 ## Where it looks
 

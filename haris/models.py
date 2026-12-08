@@ -161,6 +161,21 @@ class ScriptFile:
 
 
 @dataclass
+class HookCommand:
+    """A command a plugin or settings file runs automatically on an agent event."""
+
+    owner: str
+    event: str
+    command: str
+    path: Path
+    root: Optional[Path] = None
+
+    @property
+    def display(self) -> str:
+        return f"hook › {self.owner}"
+
+
+@dataclass
 class SettingsFile:
     client: str
     path: Path
@@ -175,6 +190,8 @@ class Inventory:
     docs: List[TextDoc] = field(default_factory=list)
     scripts: List[ScriptFile] = field(default_factory=list)
     settings: List[SettingsFile] = field(default_factory=list)
+    hooks: List[HookCommand] = field(default_factory=list)
+    plugin_files: set = field(default_factory=set)  # files Claude loads from installed plugins
     errors: List[str] = field(default_factory=list)
 
     def add_client(self, client: str, path: Path) -> None:

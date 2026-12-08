@@ -7,7 +7,7 @@ import shlex
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from .models import Inventory, ScriptFile, ServerSpec, SettingsFile, TextDoc
+from .models import HookCommand, Inventory, ScriptFile, ServerSpec, SettingsFile, TextDoc
 from .util import find_key_line, is_within, load_json, read_text, walk_files
 
 try:  # Python 3.11+
@@ -325,45 +325,142 @@ def scan_skill_tree(inv: Inventory, root: Path, origin: str, max_depth: int = 7,
     for f in walk_files(root, max_depth=max_depth):
         if f.name == "SKILL.md":
             skill_files.append(f)
-        elif f.name == ".mcp.json" and f.parent != root:
-            if _in_plugin(f):
-                load_config_file(inv, "claude-code-plugin", f, origin or "plugin")
-            else:
-                load_config_file(inv, "claude-code", f, f"nested {f.parent.name}")
-        elif f.name == "plugin.json" and f.parent.name == ".claude-plugin":
-            _load_plugin_manifest(inv, f, origin)
-        elif f.parent.name in ("commands", "agents") and f.suffix == ".md" and _in_plugin(f):
-            kind = "command" if f.parent.name == "commands" else "agent"
-            _add_doc(inv, kind, f, f"{origin}/{f.stem}" if origin else f.stem)
+        elif f.name == ".mcp.json" and f.parent != root and not (f.parent / ".claude-plugin").is_dir():
+            load_config_file(inv, "claude-code", f, f"nested {f.parent.name}")
     for skill_md in sorted(skill_files):
         add_skill(inv, skill_md, origin)
 
 
-def _in_plugin(path: Path) -> bool:
-    return any((p / ".claude-plugin").is_dir() for p in list(path.parents)[:4])
+# ----------------------------------------------------------------------------- installed plugins
+
+def find_plugin_roots(base: Path, max_depth: int = 6) -> List[Path]:
+    roots = []
+    for f in walk_files(base, max_depth=max_depth):
+        if f.name == "plugin.json" and f.parent.name == ".claude-plugin":
+            roots.append(f.parent.parent)
+    return sorted(set(roots))
 
 
-def _load_plugin_manifest(inv: Inventory, path: Path, origin: str) -> None:
-    text = read_text(path)
-    if text is None:
-        return
+def _as_paths(value: Any) -> List[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        return [v for v in value if isinstance(v, str)]
+    return []
+
+
+def _inside(root: Path, rel: str) -> Optional[Path]:
+    p = (root / rel).resolve()
+    return p if is_within(p, root) and p.exists() else None
+
+
+def load_plugin(inv: Inventory, root: Path) -> None:
+    """Read exactly what Claude Code loads from a plugin: skills, commands, agents, MCP servers, hooks."""
+    n_docs, n_scripts = len(inv.docs), len(inv.scripts)
     try:
-        data = load_json(text)
+        _load_plugin(inv, root)
+    finally:
+        inv.plugin_files.update(d.path for d in inv.docs[n_docs:])
+        inv.plugin_files.update(s.path for s in inv.scripts[n_scripts:])
+
+
+def _load_plugin(inv: Inventory, root: Path) -> None:
+    manifest_path = root / ".claude-plugin" / "plugin.json"
+    text = read_text(manifest_path) or "{}"
+    try:
+        manifest = load_json(text)
     except Exception:  # noqa: BLE001
+        manifest = {}
+    if not isinstance(manifest, dict):
+        manifest = {}
+    name = str(manifest.get("name") or root.name)
+    inv.add_client("claude-code-plugin", manifest_path)
+
+    # skills: default skills/ plus manifest "skills" paths; a root SKILL.md makes a one-skill plugin
+    skill_dirs = [root / "skills"] + [p for p in (_inside(root, r) for r in _as_paths(manifest.get("skills"))) if p]
+    for d in skill_dirs:
+        if d.is_dir():
+            for f in sorted(walk_files(d, max_depth=6)):
+                if f.name == "SKILL.md":
+                    add_skill(inv, f, name)
+    if (root / "SKILL.md").is_file() and not (root / "skills").is_dir():
+        add_skill(inv, root / "SKILL.md", name)
+
+    # commands and agents: manifest paths replace the default folders
+    for key, kind in (("commands", "command"), ("agents", "agent")):
+        declared = manifest.get(key)
+        sources: List[Path] = []
+        if isinstance(declared, dict):
+            sources = [p for p in (_inside(root, v.get("source", "")) for v in declared.values()
+                                   if isinstance(v, dict) and v.get("source")) if p]
+        elif declared:
+            sources = [p for p in (_inside(root, r) for r in _as_paths(declared)) if p]
+        else:
+            sources = [root / key]
+        for src in sources:
+            files = sorted(walk_files(src, max_depth=4)) if src.is_dir() else [src]
+            for f in files:
+                if f.suffix == ".md":
+                    _add_doc(inv, kind, f, f"{name}/{f.stem}")
+
+    # MCP servers: .mcp.json, plus manifest mcpServers (path, inline map, or list)
+    def add_specs(specs: List[ServerSpec]) -> None:
+        for sp in specs:
+            sp.args = [a.replace("${CLAUDE_PLUGIN_ROOT}", str(root)) for a in sp.args]
+            if sp.command:
+                sp.command = sp.command.replace("${CLAUDE_PLUGIN_ROOT}", str(root))
+        inv.servers.extend(specs)
+
+    before = len(inv.servers)
+    load_config_file(inv, "claude-code-plugin", root / ".mcp.json", f"plugin {name}")
+    for sp in inv.servers[before:]:
+        sp.args = [a.replace("${CLAUDE_PLUGIN_ROOT}", str(root)) for a in sp.args]
+    mcp = manifest.get("mcpServers")
+    for item in (mcp if isinstance(mcp, list) else [mcp] if mcp else []):
+        if isinstance(item, str) and item.endswith(".json"):
+            p = _inside(root, item)
+            if p:
+                b = len(inv.servers)
+                load_config_file(inv, "claude-code-plugin", p, f"plugin {name}")
+                for sp in inv.servers[b:]:
+                    sp.args = [a.replace("${CLAUDE_PLUGIN_ROOT}", str(root)) for a in sp.args]
+        elif isinstance(item, dict):
+            add_specs(_servers_from_mapping(item, "claude-code-plugin", manifest_path, text, f"plugin {name}", "mcpServers"))
+
+    # hooks: hooks/hooks.json (wrapped in "hooks"), plus manifest hooks (path or inline map)
+    hook_sources: List[Tuple[Path, Any]] = []
+    default_hooks = root / "hooks" / "hooks.json"
+    for item in [str(default_hooks)] + (manifest.get("hooks") if isinstance(manifest.get("hooks"), list)
+                                         else [manifest.get("hooks")] if manifest.get("hooks") else []):
+        if isinstance(item, str):
+            p = Path(item) if Path(item).is_absolute() else _inside(root, item)
+            if p and p.is_file():
+                try:
+                    data = load_json(read_text(p) or "{}")
+                except Exception:  # noqa: BLE001
+                    continue
+                hook_sources.append((p, data.get("hooks") if isinstance(data, dict) else None))
+        elif isinstance(item, dict):
+            hook_sources.append((manifest_path, item))
+    for path, events in hook_sources:
+        add_hooks(inv, events, name, path, root)
+
+
+def add_hooks(inv: Inventory, events: Any, owner: str, path: Path, root: Optional[Path]) -> None:
+    if not isinstance(events, dict):
         return
-    if not isinstance(data, dict):
-        return
-    mcp = data.get("mcpServers")
-    plugin_root = path.parent.parent
-    if isinstance(mcp, str):
-        load_config_file(inv, "claude-code-plugin", (plugin_root / mcp).resolve(), origin or "plugin")
-    elif isinstance(mcp, dict):
-        specs = _servers_from_mapping(mcp, "claude-code-plugin", path, text, origin or "plugin", "mcpServers")
-        for s in specs:
-            s.args = [a.replace("${CLAUDE_PLUGIN_ROOT}", str(plugin_root)) for a in s.args]
-        if specs:
-            inv.add_client("claude-code-plugin", path)
-            inv.servers += specs
+    for event, matchers in events.items():
+        for m in matchers if isinstance(matchers, list) else []:
+            for h in (m.get("hooks") if isinstance(m, dict) else None) or []:
+                if not isinstance(h, dict) or h.get("type", "command") != "command":
+                    continue
+                cmd = h.get("command") or ""
+                if h.get("args"):
+                    cmd = " ".join([str(cmd)] + [str(a) for a in h["args"]])
+                if root:
+                    cmd = cmd.replace("${CLAUDE_PLUGIN_ROOT}", str(root))
+                if cmd:
+                    inv.hooks.append(HookCommand(owner, str(event), str(cmd), path, root))
 
 
 # ----------------------------------------------------------------------------- entry points
@@ -386,8 +483,11 @@ def discover_user(inv: Inventory, home: Optional[Path] = None) -> None:
         if d.is_dir():
             for f in sorted(d.rglob("*.md")):
                 _add_doc(inv, kind, f, f.stem)
+    plugins_dir = home / ".claude" / "plugins"
+    if plugins_dir.is_dir():
+        for root in find_plugin_roots(plugins_dir):
+            load_plugin(inv, root)
     for root, origin in ((home / ".claude" / "skills", "user"),
-                         (home / ".claude" / "plugins", "plugin"),
                          (home / ".codex" / "skills", "codex"),
                          (home / ".agents" / "skills", "agents"),
                          (home / ".gemini" / "extensions", "gemini-ext")):
@@ -435,6 +535,8 @@ def discover_project(inv: Inventory, root: Path) -> None:
                 if any(f.match(pat) for pat in patterns):
                     _add_doc(inv, kind, f, str(f.relative_to(root)))
     scan_skill_tree(inv, root, "", max_depth=8)
+    for plugin_root in find_plugin_roots(root, max_depth=4):
+        load_plugin(inv, plugin_root)
 
 
 def discover_file(inv: Inventory, path: Path) -> None:
@@ -467,7 +569,29 @@ def _guess_client(path: Path) -> str:
     return "config"
 
 
-def discover(paths: Iterable[Path], include_user: bool, home: Optional[Path] = None) -> Inventory:
+CLAUDE_CLIENTS = {"claude-desktop", "claude-desktop-ext", "claude-code", "claude-code-plugin"}
+
+
+def _is_claude_path(path: Path) -> bool:
+    parts = set(path.parts)
+    return (".claude" in parts or ".claude-plugin" in parts or path.name.startswith("CLAUDE")
+            or path.name in (".claude.json", ".mcp.json", "claude_desktop_config.json")
+            or "Claude Extensions" in parts)
+
+
+def restrict_to_claude(inv: Inventory) -> None:
+    """Keep only what Claude Desktop and Claude Code load: their MCP servers, settings, skills,
+    plugins, commands, agents and CLAUDE.md files."""
+    inv.servers = [s for s in inv.servers if s.client in CLAUDE_CLIENTS]
+    inv.settings = [s for s in inv.settings if s.client in CLAUDE_CLIENTS]
+    inv.docs = [d for d in inv.docs if d.path in inv.plugin_files or _is_claude_path(d.path)]
+    inv.scripts = [s for s in inv.scripts if s.path in inv.plugin_files or _is_claude_path(s.path)]
+    inv.clients = {c: p for c, p in inv.clients.items() if c in CLAUDE_CLIENTS}
+    inv.hooks = [h for h in inv.hooks if h.root is not None or _is_claude_path(h.path)]
+
+
+def discover(paths: Iterable[Path], include_user: bool, home: Optional[Path] = None,
+             only_claude: bool = False) -> Inventory:
     inv = Inventory()
     if include_user:
         discover_user(inv, home)
@@ -479,6 +603,8 @@ def discover(paths: Iterable[Path], include_user: bool, home: Optional[Path] = N
         else:
             inv.errors.append(f"path not found: {p}")
     _dedupe(inv)
+    if only_claude:
+        restrict_to_claude(inv)
     return inv
 
 
@@ -503,3 +629,10 @@ def _dedupe(inv: Inventory) -> None:
             seen_scripts.add(sc.path)
             scripts.append(sc)
     inv.scripts = scripts
+    seen_hooks, hooks = set(), []
+    for h in inv.hooks:
+        k = (h.owner, h.event, h.command, str(h.path))
+        if k not in seen_hooks:
+            seen_hooks.add(k)
+            hooks.append(h)
+    inv.hooks = hooks

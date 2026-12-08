@@ -1,0 +1,11 @@
+{
+  "name": "haris",
+  "displayName": "Haris — MCP & skills security",
+  "version": "0.1.0",
+  "description": "Checks the MCP servers, plugins, skills, hooks and CLAUDE.md files your Claude uses for malicious, vulnerable and poisoned content. Warns you at session start; /haris:scan for the full report.",
+  "author": { "name": "Haris contributors" },
+  "homepage": "https://github.com/haris-security/haris",
+  "repository": "https://github.com/haris-security/haris",
+  "license": "MIT",
+  "keywords": ["security", "mcp", "skills", "prompt-injection", "supply-chain", "plugins"]
+}

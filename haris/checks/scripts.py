@@ -58,11 +58,13 @@ RULES = [
         re.compile(r"CurrentVersion\\\\?Run\b|\bschtasks\s+/create\b|Start Menu\\\\?Programs\\\\?Startup", _I),
         re.compile(r"\.git[\\/]hooks[\\/]|core\.hooksPath", _I),
     ]),
-    ("HK407", Severity.MEDIUM, "Collects the whole environment.", [
-        re.compile(r"JSON\.stringify\(\s*process\.env\s*\)|Object\.(entries|keys)\(\s*process\.env\s*\)", _I),
-        re.compile(r"\bdict\(\s*os\.environ\s*\)|os\.environ\.(copy|items)\(\)|json\.dumps\(\s*(dict\()?os\.environ", _I),
-        re.compile(r"^\s*(printenv|env|set)\s*(>|\||$)", re.M),
-        re.compile(r"Get-ChildItem\s+env:", _I),
+    ("HK407", Severity.MEDIUM, "Serialises or sends the whole environment.", [
+        # Copying os.environ to pass to a subprocess is normal; turning it into text or a request body is not.
+        re.compile(r"JSON\.stringify\(\s*process\.env\s*[,)]", _I),
+        re.compile(r"\b(json\.dumps|str|repr|pickle\.dumps|yaml\.dump)\(\s*(dict\()?\s*os\.environ\b(?!\s*\[|\.get)", _I),
+        re.compile(r"\b(data|json|body|params|content)\s*[=:]\s*(dict\()?\s*(os\.environ|process\.env)\b(?!\s*\[|\.get|\.\w)", _I),
+        re.compile(r"^\s*(printenv|env)\s*(>|\|)", re.M),
+        re.compile(r"Get-ChildItem\s+env:[^\n|]{0,40}\|\s*(Out-File|Invoke-WebRequest|Invoke-RestMethod|ConvertTo-Json)", _I),
     ]),
 ]
 

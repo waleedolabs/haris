@@ -1,0 +1,14 @@
+{
+  "name": "haris",
+  "description": "Haris: a security scanner for the MCP servers, plugins and skills your Claude uses.",
+  "owner": { "name": "Haris contributors" },
+  "plugins": [
+    {
+      "name": "haris",
+      "source": "./",
+      "description": "Find malicious, vulnerable and poisoned MCP servers, plugins and skills before Claude runs them.",
+      "category": "security",
+      "tags": ["security", "mcp", "skills"]
+    }
+  ]
+}
