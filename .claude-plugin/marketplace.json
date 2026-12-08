@@ -1,7 +1,7 @@
 {
   "name": "haris",
   "description": "Haris: a security scanner for the MCP servers, plugins and skills your Claude uses.",
-  "owner": { "name": "Haris contributors" },
+  "owner": { "name": "waleedolabs", "url": "https://github.com/waleedolabs" },
   "plugins": [
     {
       "name": "haris",

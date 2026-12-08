@@ -6,6 +6,12 @@
 
 *Haris (حارس) means "guardian" in Arabic.*
 
+[![CI](https://github.com/waleedolabs/haris/actions/workflows/ci.yml/badge.svg)](https://github.com/waleedolabs/haris/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue.svg)](pyproject.toml)
+[![Zero dependencies](https://img.shields.io/badge/dependencies-0-brightgreen.svg)](pyproject.toml)
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](#use-it-inside-claude-code-recommended)
+
 [العربية](README.ar.md) · [Rules](docs/rules.md) · [GitHub Action](#ci--github-action)
 
 ![Haris scanning a poisoned project](docs/demo.svg)
@@ -24,7 +30,8 @@ installed it and changed last night.
 ## Use it inside Claude Code (recommended)
 
 ```
-/plugin install haris --marketplace haris-security/haris
+/plugin marketplace add waleedolabs/haris
+/plugin install haris@haris
 ```
 
 That's it. From then on:
@@ -44,7 +51,7 @@ and locations, never the hostile text it found, so a poisoned skill can't use th
 ## Use it from the terminal
 
 ```bash
-pipx install haris-scan     # or: pip install haris-scan
+pipx install git+https://github.com/waleedolabs/haris   # or: pip install git+https://github.com/waleedolabs/haris
 haris --claude              # only what Claude Desktop & Claude Code load
 haris                       # every AI client on this machine + the current folder
 ```
@@ -135,7 +142,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: haris-security/haris@v0.1.0
+      - uses: waleedolabs/haris@v0.1.0
         with:
           fail-on: high
 ```
@@ -159,7 +166,7 @@ Findings show up in the job summary and in the repository's **Security → Code 
 New attack patterns, client config locations and advisories are very welcome.
 
 ```bash
-git clone https://github.com/haris-security/haris && cd haris
+git clone https://github.com/waleedolabs/haris && cd haris
 pip install -e . pytest && pytest -q
 ```
 

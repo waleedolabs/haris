@@ -22,7 +22,8 @@
 </div>
 
 ```
-/plugin install haris --marketplace haris-security/haris
+/plugin marketplace add waleedolabs/haris
+/plugin install haris@haris
 ```
 
 <div dir="rtl">
@@ -40,7 +41,7 @@
 </div>
 
 ```bash
-pipx install haris-scan
+pipx install git+https://github.com/waleedolabs/haris
 haris --claude     # بس اللي بيحمّله Claude
 haris              # كل برامج الذكاء الاصطناعي على الجهاز
 ```

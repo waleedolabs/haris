@@ -1,0 +1,21 @@
+name: New detection / missed attack
+description: An attack, malicious package or vulnerable version Haris should catch.
+labels: [detection]
+body:
+  - type: textarea
+    id: attack
+    attributes:
+      label: What should Haris catch?
+      description: Describe the technique. Please do not paste live malware or working exploit code.
+    validations: { required: true }
+  - type: input
+    id: source
+    attributes:
+      label: Public source (advisory, CVE, write-up)
+      description: Needed for anything added to the threat intelligence list.
+  - type: textarea
+    id: sample
+    attributes:
+      label: Inert sample
+      description: A defanged example that shows the pattern.
+      render: text

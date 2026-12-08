@@ -1,0 +1,21 @@
+name: Bug report
+description: Haris crashed, hung, or behaved wrongly.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the command you ran and the output. Remove any secrets first.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: Haris version and how you run it
+      placeholder: "haris 0.1.0, Claude Code plugin / pipx / pip"
+    validations: { required: true }
+  - type: input
+    id: os
+    attributes:
+      label: OS and Python version
+      placeholder: "macOS 15, Python 3.12"

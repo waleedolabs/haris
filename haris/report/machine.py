@@ -14,7 +14,7 @@ SARIF_LEVEL = {Severity.CRITICAL: "error", Severity.HIGH: "error", Severity.MEDI
                Severity.LOW: "note", Severity.INFO: "note"}
 SECURITY_SCORE = {Severity.CRITICAL: "9.5", Severity.HIGH: "8.0", Severity.MEDIUM: "5.5",
                   Severity.LOW: "3.0", Severity.INFO: "0.0"}
-REPO_URL = "https://github.com/haris-security/haris"
+REPO_URL = "https://github.com/waleedolabs/haris"
 
 
 def render_json(result) -> str:

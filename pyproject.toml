@@ -9,7 +9,7 @@ description = "Haris (حارس): find malicious, vulnerable and poisoned MCP ser
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "Haris contributors" }]
+authors = [{ name = "waleedolabs" }]
 keywords = ["mcp", "model-context-protocol", "security", "prompt-injection", "ai-agents",
             "claude", "cursor", "supply-chain", "skills", "scanner"]
 classifiers = [
@@ -25,8 +25,10 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/haris-security/haris"
-Issues = "https://github.com/haris-security/haris/issues"
+Homepage = "https://github.com/waleedolabs/haris"
+Issues = "https://github.com/waleedolabs/haris/issues"
+Changelog = "https://github.com/waleedolabs/haris/blob/main/CHANGELOG.md"
+Security = "https://github.com/waleedolabs/haris/security/policy"
 
 [project.scripts]
 haris = "haris.cli:main"

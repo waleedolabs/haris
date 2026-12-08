@@ -1,6 +1,6 @@
 # Rules
 
-Every finding has a stable ID. Ignore one with `--ignore ID`.
+Every finding has a stable ID. Ignore one with `--ignore ID` or a line in `.harisignore`.
 
 ## Supply chain — what gets installed
 
