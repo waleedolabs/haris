@@ -17,7 +17,7 @@ jobs:
       PYTHONUTF8: "1"   # test fixtures contain Arabic, emoji and Unicode control characters
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -e . pytest

@@ -17,7 +17,7 @@ runs:
   using: composite
   steps:
     # Maintainers: before tagging a release, pin these to full commit SHAs (e.g. actions/setup-python@<sha> # v5).
-    - uses: actions/setup-python@v5
+    - uses: actions/setup-python@v7
       with:
         python-version: "3.12"
     - name: Install Haris
