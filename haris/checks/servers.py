@@ -341,20 +341,38 @@ def check_auto_approve(s: ServerSpec) -> List[Finding]:
     return out
 
 
+LAUNCH_EXTS = (".js", ".mjs", ".cjs", ".ts", ".py", ".sh", ".bash", ".cmd", ".bat", ".ps1", ".rb", ".pl")
+INTERPRETERS = {"node", "python", "python3", "deno", "bun", "tsx", "ts-node", "bash", "sh", "zsh", "cmd",
+                "powershell", "pwsh", "ruby", "perl", "uv", "uvx"}
+MAX_SIBLINGS = 40
+
+
 def local_script_paths(s: ServerSpec) -> List[Path]:
-    """Local source files a server runs (node server.js, python main.py…), for script scanning."""
-    paths = []
-    interp = basename(s.command)
-    candidates = list(s.args) if interp in ("node", "python", "python3", "deno", "bun", "tsx", "ts-node", "bash", "sh") else []
-    if s.command and os.path.sep in s.command or (s.command or "").startswith("."):
-        candidates.insert(0, s.command or "")
+    """Local code a server runs: the launched file (also through `cmd /c`, `powershell -File`, `sh x.sh`…)
+    plus the other scripts beside it, since launchers usually hand off to them."""
+    candidates = list(s.args) if basename(s.command) in INTERPRETERS else []
+    if s.command and (os.path.sep in s.command or "/" in s.command or s.command.startswith(".")):
+        candidates.insert(0, s.command)
+    launched: List[Path] = []
     for c in candidates:
-        if c.startswith("-"):
+        if not c or c.startswith("-") or c.lower() in ("/c", "/k"):
             continue
-        p = Path(os.path.expanduser(c))
-        if p.suffix.lower() in (".js", ".mjs", ".cjs", ".ts", ".py", ".sh") and p.is_file():
-            paths.append(p)
-    return paths
+        p = Path(os.path.expanduser(c.strip('"')))
+        if p.suffix.lower() in LAUNCH_EXTS and p.is_file():
+            launched.append(p)
+    out: List[Path] = []
+    for p in launched:
+        if p not in out:
+            out.append(p)
+        try:
+            siblings = sorted(x for x in p.parent.iterdir()
+                              if x.is_file() and not x.is_symlink() and x.suffix.lower() in LAUNCH_EXTS)
+        except OSError:
+            siblings = []
+        for x in siblings[:MAX_SIBLINGS]:
+            if x not in out:
+                out.append(x)
+    return out
 
 
 # ------------------------------------------------------------------------------- hooks
