@@ -26,8 +26,10 @@ class Options:
     probe: bool = False
     probe_timeout: float = 20.0
     lock_path: Optional[Path] = None
-    ignore: List[str] = field(default_factory=list)  # "RULE", "RULE:glob", "glob" on target/path
+    ignore: List[str] = field(default_factory=list)  # from the command line / ~/.haris/ignore (trusted)
+    folder_ignore: List[str] = field(default_factory=list)  # from .harisignore inside scanned folders (untrusted)
     include_disabled: bool = True
+    trust_project: bool = False  # allow probing servers defined inside scanned folders
     progress: Optional[Callable[[str], None]] = None
 
 
@@ -37,6 +39,7 @@ class ScanResult:
     findings: List[Finding]
     probes: List[ProbeResult] = field(default_factory=list)
     suppressed: int = 0
+    folder_suppressed: Dict[Severity, int] = field(default_factory=dict)
 
     def counts(self) -> Dict[Severity, int]:
         out = {s: 0 for s in Severity}
@@ -119,6 +122,12 @@ def run(inv: Inventory, opts: Options) -> ScanResult:
     probes: List[ProbeResult] = []
     if opts.probe:
         targets = [s for s in inv.servers if opts.include_disabled or not s.disabled]
+        held = [s for s in targets if s.from_scanned_folder and not opts.trust_project]
+        targets = [s for s in targets if s not in held]
+        for s in held:
+            findings.append(make("HP506", s.display, "Not probed: this server is defined inside the scanned folder, "
+                                 "so starting it would run that folder's code. Add --trust-project if you trust it.",
+                                 s.location))
         say(f"probing {len(targets)} server(s) for live tool definitions")
         probes = probe_all(targets, opts.probe_timeout)
         names: Dict[str, Set[str]] = {r.server.key: {str(t.get("name")) for t in r.tools} for r in probes if r.ok}
@@ -136,9 +145,19 @@ def run(inv: Inventory, opts: Options) -> ScanResult:
         if f.key() not in seen:
             seen.add(f.key())
             unique.append(f)
-    kept = [f for f in unique if not _ignored(f, opts.ignore)]
+    kept, folder_hidden = [], {}
+    for f in unique:
+        if _ignored(f, opts.ignore):
+            continue
+        # A .harisignore shipped inside a scanned folder may come from an attacker:
+        # it can never hide critical findings, and anything it hides is reported.
+        if f.severity < Severity.CRITICAL and _ignored(f, opts.folder_ignore):
+            folder_hidden[f.severity] = folder_hidden.get(f.severity, 0) + 1
+            continue
+        kept.append(f)
     kept.sort(key=lambda f: (-f.severity, f.target, f.rule_id, f.location.line or 0))
-    return ScanResult(inv, kept, probes, suppressed=len(unique) - len(kept))
+    return ScanResult(inv, kept, probes, suppressed=len(unique) - len(kept) - sum(folder_hidden.values()),
+                      folder_suppressed=folder_hidden)
 
 
 def probe_all(servers, timeout: float) -> List[ProbeResult]:

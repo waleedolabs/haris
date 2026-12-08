@@ -11,22 +11,24 @@ from .common import make
 from .text import TOOL, scan_text
 
 
-def _schema_strings(node: Any, path: str = "") -> Iterable[tuple]:
+def _schema_strings(node: Any, path: str = "", depth: int = 0) -> Iterable[tuple]:
     """Yield (json-path, text) for every description/title/default string in a JSON schema."""
+    if depth > 40:  # hostile servers can send absurdly deep schemas
+        return
     if isinstance(node, dict):
         for k, v in node.items():
             here = f"{path}.{k}" if path else k
             if isinstance(v, str) and k in ("description", "title", "default", "examples", "const", "pattern"):
                 yield here, v
             elif isinstance(v, (dict, list)):
-                yield from _schema_strings(v, here)
+                yield from _schema_strings(v, here, depth + 1)
             elif k == "enum" and isinstance(v, list):
                 for item in v:
                     if isinstance(item, str):
                         yield here, item
     elif isinstance(node, list):
         for i, v in enumerate(node):
-            yield from _schema_strings(v, f"{path}[{i}]")
+            yield from _schema_strings(v, f"{path}[{i}]", depth + 1)
 
 
 def check_probe(result: ProbeResult, other_tools: Dict[str, Set[str]]) -> List[Finding]:

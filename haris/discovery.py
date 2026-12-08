@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .models import Inventory, ScriptFile, ServerSpec, SettingsFile, TextDoc
-from .util import find_key_line, load_json, read_text, walk_files
+from .util import find_key_line, is_within, load_json, read_text, walk_files
 
 try:  # Python 3.11+
     import tomllib  # type: ignore
@@ -295,7 +295,7 @@ def add_skill(inv: Inventory, skill_md: Path, origin: str) -> None:
 
 def _is_executable_script(path: Path) -> bool:
     try:
-        if not os.access(path, os.X_OK) or path.stat().st_size > 1_000_000:
+        if not path.is_file() or not os.access(path, os.X_OK) or path.stat().st_size > 1_000_000:
             return False
         with path.open("rb") as fh:
             return fh.read(2) == b"#!"
@@ -308,10 +308,19 @@ def _add_doc(inv: Inventory, kind: str, path: Path, owner: str) -> None:
         inv.docs.append(TextDoc(kind, path, owner))
 
 
-def scan_skill_tree(inv: Inventory, root: Path, origin: str, max_depth: int = 7) -> None:
+def scan_skill_tree(inv: Inventory, root: Path, origin: str, max_depth: int = 7,
+                    follow_top_links: bool = False) -> None:
     """Find SKILL.md files, plugin manifests and nested .mcp.json files under root."""
     if not root.is_dir():
         return
+    if follow_top_links:  # ~/.claude/skills/foo -> ~/dotfiles/skills/foo
+        try:
+            children = sorted(root.iterdir())
+        except OSError:
+            children = []
+        for child in children:
+            if child.is_symlink() and child.is_dir():
+                scan_skill_tree(inv, child.resolve(), origin, max_depth)
     skill_files: List[Path] = []
     for f in walk_files(root, max_depth=max_depth):
         if f.name == "SKILL.md":
@@ -382,7 +391,7 @@ def discover_user(inv: Inventory, home: Optional[Path] = None) -> None:
                          (home / ".codex" / "skills", "codex"),
                          (home / ".agents" / "skills", "agents"),
                          (home / ".gemini" / "extensions", "gemini-ext")):
-        scan_skill_tree(inv, root, origin)
+        scan_skill_tree(inv, root, origin, follow_top_links=True)
 
 
 def _load_settings(inv: Inventory, client: str, path: Path) -> None:
@@ -400,21 +409,30 @@ def _load_settings(inv: Inventory, client: str, path: Path) -> None:
         inv.settings.append(SettingsFile(client, path, data, text))
 
 
+def _contained(inv: Inventory, path: Path, root: Path) -> bool:
+    if path.is_symlink() and not is_within(path, root):
+        inv.errors.append(f"skipped {path.relative_to(root)}: symlink points outside the scanned folder")
+        return False
+    return True
+
+
 def discover_project(inv: Inventory, root: Path) -> None:
     root = root.resolve()
     for client, rel in PROJECT_CONFIGS:
-        load_config_file(inv, client, root / rel, "project")
+        if _contained(inv, root / rel, root):
+            load_config_file(inv, client, root / rel, "project")
     for client, rel in PROJECT_SETTINGS:
         p = root / rel
-        if p.is_file():
+        if p.is_file() and _contained(inv, p, root):
             _load_settings(inv, client, p)
     for kind, rel in PROJECT_DOCS:
-        _add_doc(inv, kind, root / rel, rel)
+        if _contained(inv, root / rel, root):
+            _add_doc(inv, kind, root / rel, rel)
     for kind, rel, patterns in PROJECT_DOC_GLOBS:
         d = root / rel
-        if d.is_dir():
-            for pattern in patterns:
-                for f in sorted(d.rglob(pattern)):
+        if d.is_dir() and is_within(d, root):
+            for f in sorted(walk_files(d, max_depth=6)):
+                if any(f.match(pat) for pat in patterns):
                     _add_doc(inv, kind, f, str(f.relative_to(root)))
     scan_skill_tree(inv, root, "", max_depth=8)
 

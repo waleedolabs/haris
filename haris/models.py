@@ -109,6 +109,12 @@ class ServerSpec:
         return f"{self.client}:{self.name}"
 
     @property
+    def from_scanned_folder(self) -> bool:
+        """True for servers defined inside a folder being scanned (e.g. a repo you just cloned),
+        as opposed to servers from your own client configs that already run on this machine."""
+        return self.scope in ("project", "file") or self.scope.startswith("nested")
+
+    @property
     def display(self) -> str:
         return f"{self.client} › {self.name}"
 
@@ -116,11 +122,16 @@ class ServerSpec:
     def location(self) -> Location:
         return Location(str(self.source), self.line)
 
-    def command_line(self) -> str:
+    def command_line(self, redacted: bool = True) -> str:
         if self.url and not self.command:
-            return self.url
-        parts = [self.command or ""] + [str(a) for a in self.args]
-        return " ".join(p for p in parts if p)
+            line = self.url
+        else:
+            parts = [self.command or ""] + [str(a) for a in self.args]
+            line = " ".join(p for p in parts if p)
+        if redacted:
+            from .checks.secrets import redact
+            line = redact(line)
+        return line
 
 
 @dataclass

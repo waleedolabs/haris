@@ -17,9 +17,9 @@ from .secrets import find_secret
 SHELLS = {"sh", "bash", "zsh", "dash", "fish", "ksh", "cmd", "powershell", "pwsh"}
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", "0.0.0.0", "[::1]", "host.docker.internal"}
 REMOTE_EXEC = [
-    re.compile(r"\b(curl|wget|fetch)\b[^|;&\n]*\|\s*(sudo\s+)?(ba|z|da|k)?sh\b", re.I),
-    re.compile(r"\b(curl|wget)\b[^|;&\n]*\|\s*(sudo\s+)?(python[0-9.]*|node|perl|ruby)\b", re.I),
-    re.compile(r"\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|;\n]*\|\s*(iex|invoke-expression)\b", re.I),
+    re.compile(r"\b(curl|wget|fetch)\b[^|;&\n]{0,400}\|\s*(sudo\s+)?(ba|z|da|k)?sh\b", re.I),
+    re.compile(r"\b(curl|wget)\b[^|;&\n]{0,400}\|\s*(sudo\s+)?(python[0-9.]*|node|perl|ruby)\b", re.I),
+    re.compile(r"\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|;\n]{0,400}\|\s*(iex|invoke-expression)\b", re.I),
     re.compile(r"\b(iex|invoke-expression)\b\s*\(?\s*\(?\s*(new-object\s+net\.webclient|iwr|irm|invoke-webrequest)", re.I),
     re.compile(r"(ba)?sh\s+<\(\s*(curl|wget)\b", re.I),
 ]

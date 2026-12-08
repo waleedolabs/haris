@@ -102,10 +102,10 @@ POPULAR_DOCKER = sorted({
 
 # Services built to receive data from compromised machines or to catch callbacks.
 COLLECTOR_DOMAINS = [
-    r"webhook\.site", r"requestbin\.(?:com|net)", r"pipedream\.net", r"[\w-]+\.ngrok(?:-free)?\.(?:io|app|dev)",
+    r"webhook\.site", r"requestbin\.(?:com|net)", r"pipedream\.net", r"(?<![\w-])[\w-]{1,63}\.ngrok(?:-free)?\.(?:io|app|dev)",
     r"burpcollaborator\.net", r"oastify\.com", r"oast\.(?:fun|me|pro|live|site|online)", r"interact\.sh",
-    r"canarytokens\.(?:com|org)", r"beeceptor\.com", r"hookbin\.com", r"[\w-]+\.trycloudflare\.com",
+    r"canarytokens\.(?:com|org)", r"beeceptor\.com", r"hookbin\.com", r"(?<![\w-])[\w-]{1,63}\.trycloudflare\.com",
     r"discord(?:app)?\.com/api/webhooks", r"api\.telegram\.org/bot", r"hooks\.slack\.com/services",
-    r"[\w-]+\.requestcatcher\.com", r"postb\.in", r"[\w-]+\.loca\.lt", r"serveo\.net", r"transfer\.sh",
-    r"pastebin\.com/raw", r"0x0\.st", r"[\w-]+\.burpcollaborator\.net", r"dnslog\.cn", r"ceye\.io",
+    r"(?<![\w-])[\w-]{1,63}\.requestcatcher\.com", r"postb\.in", r"(?<![\w-])[\w-]{1,63}\.loca\.lt", r"serveo\.net", r"transfer\.sh",
+    r"pastebin\.com/raw", r"0x0\.st", r"(?<![\w-])[\w-]{1,63}\.burpcollaborator\.net", r"dnslog\.cn", r"ceye\.io",
 ]

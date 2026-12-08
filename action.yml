@@ -16,18 +16,25 @@ inputs:
 runs:
   using: composite
   steps:
+    # Maintainers: before tagging a release, pin these to full commit SHAs (e.g. actions/setup-python@<sha> # v5).
     - uses: actions/setup-python@v5
       with:
         python-version: "3.12"
     - name: Install Haris
       shell: bash
-      run: pip install "${{ github.action_path }}"
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: python -m pip install --disable-pip-version-check "$ACTION_PATH"
     - name: Scan
       shell: bash
+      # Inputs go through env vars, never straight into the script, so they cannot inject shell code.
+      # Haris never probes (starts) servers in CI: it only reads files.
+      env:
+        SCAN_PATH: ${{ inputs.path }}
       run: |
-        haris scan "${{ inputs.path }}" --no-user -q -f markdown -o haris-report.md --fail-on never
+        haris scan "$SCAN_PATH" --no-user -q -f markdown -o haris-report.md --fail-on never
         cat haris-report.md >> "$GITHUB_STEP_SUMMARY"
-        haris scan "${{ inputs.path }}" --no-user -q -f sarif -o haris.sarif --fail-on never
+        haris scan "$SCAN_PATH" --no-user -q -f sarif -o haris.sarif --fail-on never
     - name: Upload SARIF
       if: ${{ inputs.sarif == 'true' }}
       uses: github/codeql-action/upload-sarif@v3
@@ -36,4 +43,9 @@ runs:
         category: haris
     - name: Enforce threshold
       shell: bash
-      run: haris scan "${{ inputs.path }}" --no-user -q --fail-on "${{ inputs.fail-on }}" --min-severity "${{ inputs.fail-on == 'never' && 'info' || inputs.fail-on }}"
+      env:
+        SCAN_PATH: ${{ inputs.path }}
+        FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        case "$FAIL_ON" in critical|high|medium|low|info|never) ;; *) echo "invalid fail-on: $FAIL_ON"; exit 2;; esac
+        haris scan "$SCAN_PATH" --no-user -q --fail-on "$FAIL_ON"

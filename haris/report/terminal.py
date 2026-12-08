@@ -10,6 +10,7 @@ from typing import List
 
 from .. import __version__
 from ..models import Finding, Severity, short_path
+from ..util import clean
 
 RESET = "\033[0m"
 STYLES = {
@@ -60,7 +61,7 @@ def render_terminal(result, color: bool = False, min_severity: Severity = Severi
     out.append(p("  haris", "bold", "cyan") + p(f" {__version__}", "dim") +
                p("  ·  security scanner for MCP servers & agent skills", "dim"))
     out.append("")
-    clients = ", ".join(sorted(inv.clients)) or "none found"
+    clients = clean(", ".join(sorted(inv.clients))) or "none found"
     stats = [f"{len(inv.servers)} MCP server{'s' if len(inv.servers) != 1 else ''}",
              f"{inv.skill_count} skill{'s' if inv.skill_count != 1 else ''}",
              f"{len(inv.docs)} instruction file{'s' if len(inv.docs) != 1 else ''}",
@@ -80,7 +81,7 @@ def render_terminal(result, color: bool = False, min_severity: Severity = Severi
     for f in shown:
         if f.target != current_target:
             current_target = f.target
-            out.append("  " + p("▸ " + f.target, "bold"))
+            out.append("  " + p("▸ " + clean(f.target), "bold"))
         out += _finding(p, f, width, verbose)
     hidden = len(result.findings) - len(shown)
 
@@ -99,12 +100,18 @@ def render_terminal(result, color: bool = False, min_severity: Severity = Severi
         notes.append(f"{hidden} lower-severity finding(s) hidden (use --min-severity info)")
     if result.suppressed:
         notes.append(f"{result.suppressed} ignored by your rules")
+    hidden_by_folder = sum(result.folder_suppressed.values())
+    if hidden_by_folder:
+        worst = max(result.folder_suppressed)
+        out.append("  " + p(f"⚠ A .harisignore inside the scanned folder hid {hidden_by_folder} finding(s), "
+                            f"up to {worst.label}. If you did not write it, re-run with --no-ignore-file.",
+                            "yellow", "bold"))
     if not result.probes and inv.servers:
         notes.append("add --probe to read live tool definitions and catch rug pulls")
     for n in notes:
         out.append("  " + p("· " + n, "dim"))
     for e in inv.errors[:5]:
-        out.append("  " + p("! " + e, "yellow"))
+        out.append("  " + p("! " + clean(e), "yellow"))
     out.append("")
     return "\n".join(out)
 
@@ -116,9 +123,9 @@ def _finding(p: _Painter, f: Finding, width: int, verbose: bool) -> List[str]:
     indent = " " * 6
     wrap = textwrap.TextWrapper(width=width - 2, initial_indent=indent, subsequent_indent=indent,
                                 break_long_words=True, break_on_hyphens=False)
-    lines += wrap.wrap(f.message)
+    lines += wrap.wrap(clean(f.message))
     if f.evidence:
-        ev = f.evidence
+        ev = clean(f.evidence)
         ev_lines = ev.splitlines() or [ev]
         for i, l in enumerate(ev_lines[:8]):
             label = "found  " if i == 0 else "       "
@@ -126,7 +133,7 @@ def _finding(p: _Painter, f: Finding, width: int, verbose: bool) -> List[str]:
             style = "red" if l.startswith("+") else "green" if l.startswith("-") else "white"
             lines.append(indent + p(label, "dim") + p(text, style))
     if str(f.location):
-        lines.append(indent + p("where  ", "dim") + p(short_path(str(f.location)), "cyan"))
+        lines.append(indent + p("where  ", "dim") + p(clean(short_path(str(f.location))), "cyan"))
     if f.fix:
         fix_wrap = textwrap.TextWrapper(width=width - 2, initial_indent=indent + "fix    ",
                                         subsequent_indent=indent + "       ")
@@ -143,19 +150,19 @@ def render_inventory(inv, color: bool = False) -> str:
         out.append("    (none found)")
     for client, paths in sorted(inv.clients.items()):
         for path in paths:
-            out.append(f"    {client:<20} {p(short_path(path), 'cyan')}")
+            out.append(f"    {client:<20} {p(clean(short_path(path)), 'cyan')}")
     out += ["", p("  MCP servers", "bold")]
     if not inv.servers:
         out.append("    (none found)")
     for s in inv.servers:
         flag = p(" (disabled)", "dim") if s.disabled else ""
-        out.append(f"    {s.display:<40} {p(s.command_line()[:70], 'dim')}{flag}")
+        out.append(f"    {clean(s.display):<40} {p(clean(s.command_line())[:70], 'dim')}{flag}")
     skills = sorted({d.owner for d in inv.docs if d.kind == "skill"})
     out += ["", p("  Skills", "bold")]
-    out += [f"    {s}" for s in skills] or ["    (none found)"]
+    out += [f"    {clean(s)}" for s in skills] or ["    (none found)"]
     others = [d for d in inv.docs if d.kind != "skill"]
     if others:
         out += ["", p("  Instruction files", "bold")]
-        out += [f"    {d.kind:<14} {p(short_path(d.path), 'cyan')}" for d in others]
+        out += [f"    {d.kind:<14} {p(clean(short_path(d.path)), 'cyan')}" for d in others]
     out.append("")
     return "\n".join(out)

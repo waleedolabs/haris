@@ -5,3 +5,4 @@
 - 40 rules across supply chain, configuration, text poisoning, skill scripts and rug-pull pinning.
 - `--probe` reads live tool definitions over stdio and Streamable HTTP; `haris pin` records them.
 - Text, JSON, SARIF and Markdown reports; GitHub Action; zero dependencies.
+- Self-hardening: output sanitising, secret redaction in every format, symlink containment, FIFO-safe reads, bounded regexes, safe-by-default probing, untrusted ignore files cannot hide critical findings.

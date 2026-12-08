@@ -9,15 +9,16 @@ from ..models import Finding, Location, Severity
 def make(rule_id: str, target: str, message: str, location: Optional[Location] = None,
          evidence: Optional[str] = None, severity: Optional[Severity] = None,
          fix: Optional[str] = None) -> Finding:
+    from .secrets import redact  # every finding passes through here, so nothing can leak a token
     rule = rules.get(rule_id)
     return Finding(
         rule_id=rule_id,
         severity=severity if severity is not None else rule.severity,
         title=rule.title,
-        target=target,
-        message=message,
+        target=redact(target),
+        message=redact(message),
         location=location or Location(),
-        evidence=evidence,
+        evidence=redact(evidence),
         fix=fix or rule.fix,
     )
 

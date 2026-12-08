@@ -57,3 +57,33 @@ def find_secret(value: str, key: Optional[str] = None) -> Optional[Tuple[str, st
             if classes >= 2:
                 return f"value of {key}", v
     return None
+
+
+_PRIVATE_KEY_BLOCK = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----.{0,4000}?(?:-----END [A-Z ]*PRIVATE KEY-----|$)", re.S)
+_KEYED_VALUE = re.compile(
+    r"(?i)((?:--?|[?&;\s\"']|^)[\w.-]{0,40}(?:api[_-]?key|token|secret|passw(?:or)?d|pwd|auth|credential|access[_-]?key)"
+    r"[\w.-]{0,20}[\"']?\s{0,3}[=: ]\s{0,3}[\"']?)([^\s&\"',;]{6,})")
+_URL_PASSWORD = re.compile(r"(://[^/\s:@]{1,100}:)([^@\s/]{3,})(@)")
+
+
+def _mask_value(v: str) -> str:
+    return v[:4] + "…" + "*" * 6 if len(v) > 8 else "*" * len(v)
+
+
+def redact(text):
+    """Mask every credential in a string. Used on everything Haris prints or writes."""
+    if not text:
+        return text
+    text = _PRIVATE_KEY_BLOCK.sub("-----BEGIN PRIVATE KEY----- [redacted by haris]", text)
+    for label, rx in _COMPILED:
+        if label == "Private key":
+            continue
+        text = rx.sub(lambda m: _mask_value(m.group(0)), text)
+    text = _URL_PASSWORD.sub(lambda m: m.group(1) + "******" + m.group(3), text)
+
+    def keyed(m):
+        v = m.group(2)
+        if PLACEHOLDER.match(v) or v.endswith("…" + "*" * 6):
+            return m.group(0)
+        return m.group(1) + _mask_value(v)
+    return _KEYED_VALUE.sub(keyed, text)

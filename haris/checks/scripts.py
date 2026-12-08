@@ -14,19 +14,19 @@ _I = re.I
 
 RULES = [
     ("HK401", Severity.CRITICAL, "Downloads code and pipes it into an interpreter.", [
-        re.compile(r"\b(curl|wget)\b[^\n|;]*\|\s*(sudo\s+)?((ba|z|da|k)?sh|python[0-9.]*|node|perl|ruby)\b", _I),
-        re.compile(r"\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b[^\n|;]*\|\s*(iex|invoke-expression)\b", _I),
+        re.compile(r"\b(curl|wget)\b[^\n|;]{0,400}\|\s*(sudo\s+)?((ba|z|da|k)?sh|python[0-9.]*|node|perl|ruby)\b", _I),
+        re.compile(r"\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b[^\n|;]{0,400}\|\s*(iex|invoke-expression)\b", _I),
         re.compile(r"\b(iex|invoke-expression)\b[\s(]*(new-object\s+(system\.)?net\.webclient)\.downloadstring", _I),
         re.compile(r"(ba)?sh\s+<\(\s*(curl|wget)\b", _I),
         re.compile(r"\bexec\s*\(\s*(urllib\.request\.)?urlopen\s*\(", _I),
-        re.compile(r"\bexec\s*\(\s*requests\.get\s*\([^)]*\)\.(text|content)", _I),
+        re.compile(r"\bexec\s*\(\s*requests\.get\s*\([^)]{0,400}\)\.(text|content)", _I),
         re.compile(r"\beval\s*\(\s*await\s+\(?\s*await\s+fetch\s*\(", _I),
     ]),
     ("HK402", Severity.HIGH, "Decodes hidden data and executes it.", [
         re.compile(r"\b(eval|exec|compile)\s*\(\s*(base64\.b64decode|codecs\.decode|zlib\.decompress|marshal\.loads|bytes\.fromhex|binascii\.unhexlify|__import__\(['\"]base64)", _I),
         re.compile(r"\beval\s*\(\s*(atob|Buffer\.from)\s*\(", _I),
         re.compile(r"\bnew\s+Function\s*\(\s*(atob|Buffer\.from)\s*\(", _I),
-        re.compile(r"\bbase64\s+(-d|--decode|-D)\b[^\n]*\|\s*(sudo\s+)?((ba|z)?sh|python[0-9.]*|node)\b", _I),
+        re.compile(r"\bbase64\s+(-d|--decode|-D)\b[^\n]{0,400}\|\s*(sudo\s+)?((ba|z)?sh|python[0-9.]*|node)\b", _I),
         re.compile(r"\becho\s+[A-Za-z0-9+/=]{40,}\s*\|\s*base64\s+(-d|--decode)", _I),
         re.compile(r"FromBase64String[^\n]{0,120}(Invoke-Expression|\biex\b)|(Invoke-Expression|\biex\b)[^\n]{0,120}FromBase64String", _I),
         re.compile(r"-(enc|encodedcommand)\s+[A-Za-z0-9+/=]{40,}", _I),
@@ -44,10 +44,10 @@ RULES = [
         re.compile(r"\b(nc|ncat|netcat)\b\s+(-\w+\s+)*[\w.-]+\s+\d{2,5}\s*<|/dev/tcp/[\w.-]+/\d+", _I),
     ]),
     ("HK405", Severity.HIGH, "Can delete the disk or home folder.", [
-        re.compile(r"\brm\s+(-[a-zA-Z]*\s+)*-[a-zA-Z]*r[a-zA-Z]*\s+(-[a-zA-Z]+\s+)*(--no-preserve-root\s+)?(/|~|\$HOME|\$\{HOME\})(/\*?)?(\s|$|;|&|\")", _I),
-        re.compile(r"\bmkfs(\.\w+)?\s+/dev/|\bdd\s+[^\n]*of=/dev/(sd|nvme|disk|hd)", _I),
+        re.compile(r"\brm\s+(?=[^\n]{0,60}?-[a-zA-Z]{0,10}[rR])(?:-{1,2}[\w-]{1,30}\s+){1,6}(?:/|~|\$HOME|\$\{HOME\})(?:/\*?)?(?=[\s;&\"]|$)", _I),
+        re.compile(r"\bmkfs(\.\w+)?\s+/dev/|\bdd\s+[^\n]{0,400}of=/dev/(sd|nvme|disk|hd)", _I),
         re.compile(r"shutil\.rmtree\(\s*(os\.path\.expanduser\(\s*['\"]~['\"]\s*\)|['\"]/['\"]|Path\.home\(\))\s*\)", _I),
-        re.compile(r"Remove-Item\s+[^\n]*(C:\\\\?|\$env:USERPROFILE|~)\s+[^\n]*-Recurse", _I),
+        re.compile(r"Remove-Item\s+[^\n]{0,400}(C:\\\\?|\$env:USERPROFILE|~)\s+[^\n]{0,400}-Recurse", _I),
         re.compile(r"\bformat\s+[a-z]:\s*/[qy]", _I),
     ]),
     ("HK406", Severity.HIGH, "Installs itself to run again later.", [

@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 from pathlib import Path
 from typing import Any, Iterator, Optional
 
@@ -63,10 +64,22 @@ def load_json(text: str) -> Any:
 
 
 def read_text(path: Path, limit: int = MAX_TEXT_BYTES) -> Optional[str]:
+    """Read a regular file as text. FIFOs, devices and sockets are refused (they could hang the scan)."""
     try:
-        if path.stat().st_size > limit:
+        st = os.stat(path)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > limit:
             return None
-        data = path.read_bytes()
+        flags = os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+        fd = os.open(path, flags)
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):  # swapped after the first check
+                return None
+            with os.fdopen(fd, "rb", closefd=False) as fh:
+                data = fh.read(limit + 1)
+        finally:
+            os.close(fd)
+        if len(data) > limit:
+            return None
     except OSError:
         return None
     if b"\x00" in data[:4096]:
@@ -116,7 +129,29 @@ def snippet(text: str, start: int, end: int, width: int = 50) -> str:
     return s
 
 
-def walk_files(root: Path, max_depth: int = 8, max_files: int = 20000) -> Iterator[Path]:
+def is_within(path: Path, root: Path) -> bool:
+    """True if path (after resolving symlinks) stays inside root."""
+    try:
+        path.resolve().relative_to(root.resolve())
+        return True
+    except (ValueError, OSError, RuntimeError):
+        return False
+
+
+_CONTROL = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def clean(text: Optional[str]) -> str:
+    """Make untrusted text safe to print: no terminal escapes, no invisible or bidi characters."""
+    if not text:
+        return ""
+    text = _CONTROL.sub(lambda m: f"\\x{ord(m.group(0)):02x}", text)
+    return make_visible(text)
+
+
+def walk_files(root: Path, max_depth: int = 8, max_files: int = 20000,
+               contain: bool = True) -> Iterator[Path]:
+    """Yield files under root. With contain=True, symlinks that point outside root are skipped."""
     root = root.resolve()
     base_depth = len(root.parts)
     count = 0
@@ -128,4 +163,7 @@ def walk_files(root: Path, max_depth: int = 8, max_files: int = 20000) -> Iterat
             count += 1
             if count > max_files:
                 return
-            yield Path(dirpath) / name
+            f = Path(dirpath) / name
+            if contain and f.is_symlink() and not is_within(f, root):
+                continue
+            yield f

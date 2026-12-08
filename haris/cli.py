@@ -34,6 +34,8 @@ def _add_scan_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--no-user", action="store_true", help="do not scan configs in your home folder")
     p.add_argument("--probe", action="store_true",
                    help="start each server (as your AI client would) and inspect its live tool definitions")
+    p.add_argument("--trust-project", action="store_true",
+                   help="with --probe: also start servers defined inside the scanned folders (runs their code!)")
     p.add_argument("--timeout", type=float, default=20.0, help="seconds to wait for each probed server (default 20)")
     p.add_argument("--lock", type=Path, default=None, help="lockfile path (default ~/.haris/haris.lock.json)")
     p.add_argument("-f", "--format", choices=("text", "json", "sarif", "markdown"), default="text")
@@ -43,6 +45,8 @@ def _add_scan_args(p: argparse.ArgumentParser) -> None:
                    help="exit with code 1 if any finding is at or above this level (default high; 'never' to disable)")
     p.add_argument("--ignore", action="append", default=[], metavar="RULE[:GLOB]",
                    help="ignore a rule (e.g. HS104) or a rule for matching targets/paths (e.g. HC201:*github*)")
+    p.add_argument("--no-ignore-file", action="store_true",
+                   help="do not apply .harisignore files found inside the scanned folders")
     p.add_argument("--skip-disabled", action="store_true", help="do not probe servers marked disabled")
     p.add_argument("--no-color", action="store_true", help="plain output")
     p.add_argument("-q", "--quiet", action="store_true", help="no progress messages")
@@ -64,6 +68,8 @@ def build_parser() -> argparse.ArgumentParser:
     pin.add_argument("paths", nargs="*", type=Path)
     pin.add_argument("--no-user", action="store_true")
     pin.add_argument("--timeout", type=float, default=20.0)
+    pin.add_argument("--trust-project", action="store_true",
+                     help="also start servers defined inside the given folders (runs their code!)")
     pin.add_argument("--lock", type=Path, default=None)
     pin.add_argument("--no-color", action="store_true")
 
@@ -106,9 +112,10 @@ def cmd_scan(a: argparse.Namespace) -> int:
     if a.probe and not a.quiet:
         sys.stderr.write("  note: --probe starts each configured server, exactly as your AI client would.\n")
     inv = discover(paths, include_user)
-    ignore = list(a.ignore) + load_ignore_file(paths + [Path.home() / ".haris" / "ignore"])
-    opts = Options(probe=a.probe, probe_timeout=a.timeout, lock_path=a.lock, ignore=ignore,
-                   include_disabled=not a.skip_disabled, progress=progress)
+    ignore = list(a.ignore) + load_ignore_file([Path.home() / ".haris" / "ignore"])
+    folder_ignore = [] if a.no_ignore_file else load_ignore_file([p for p in paths if p.is_dir()])
+    opts = Options(probe=a.probe, probe_timeout=a.timeout, lock_path=a.lock, ignore=ignore, folder_ignore=folder_ignore,
+                   include_disabled=not a.skip_disabled, trust_project=a.trust_project, progress=progress)
     result = run(inv, opts)
     if progress:
         sys.stderr.write("\r\033[2K")
@@ -137,11 +144,15 @@ def cmd_scan(a: argparse.Namespace) -> int:
 def cmd_pin(a: argparse.Namespace) -> int:
     paths, include_user = _targets(a.paths, a.no_user)
     inv = discover(paths, include_user)
-    if not inv.servers:
-        _err("no MCP servers found to pin")
+    servers = [s for s in inv.servers if a.trust_project or not s.from_scanned_folder]
+    held = len(inv.servers) - len(servers)
+    if held:
+        sys.stderr.write(f"  skipping {held} server(s) defined inside the scanned folder (use --trust-project)\n")
+    if not servers:
+        _err("no MCP servers to pin")
         return EXIT_ERROR
-    sys.stderr.write(f"  probing {len(inv.servers)} server(s)…\n")
-    results = probe_all(inv.servers, a.timeout)
+    sys.stderr.write(f"  probing {len(servers)} server(s)…\n")
+    results = probe_all(servers, a.timeout)
     lock_path = a.lock or lockfile.default_lock_path()
     count = lockfile.pin(results, lock_path)
     for r in results:

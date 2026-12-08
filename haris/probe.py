@@ -21,6 +21,7 @@ from . import __version__
 from .models import ServerSpec
 
 PROTOCOL_VERSION = "2025-06-18"
+MAX_MESSAGE = 16 * 1024 * 1024  # a hostile server must not be able to exhaust memory
 
 
 @dataclass
@@ -71,13 +72,23 @@ class _Stdio:
 
     def _read_out(self) -> None:
         assert self.proc.stdout
-        for line in iter(self.proc.stdout.readline, b""):
+        oversized = False
+        while True:
+            line = self.proc.stdout.readline(MAX_MESSAGE)
+            if not line:
+                break
+            if oversized or (len(line) >= MAX_MESSAGE and not line.endswith(b"\n")):
+                oversized = not line.endswith(b"\n")  # skip the rest of an oversized message
+                continue
             self.q.put(line)
         self.q.put(None)
 
     def _read_err(self) -> None:
         assert self.proc.stderr
-        for line in iter(self.proc.stderr.readline, b""):
+        while True:
+            line = self.proc.stderr.readline(4096)
+            if not line:
+                break
             self.stderr_tail.append(line.decode("utf-8", "replace").rstrip())
             self.stderr_tail = self.stderr_tail[-5:]
 
@@ -146,6 +157,8 @@ class _Http:
         self.session: Optional[str] = None
         if spec.transport == "sse" or self.url.rstrip("/").endswith("/sse"):
             raise ProbeError("legacy SSE transport is not supported by the probe")
+        if not self.url.lower().startswith(("http://", "https://")):
+            raise ProbeError("only http(s) URLs can be probed")
 
     def _post(self, payload: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream",
@@ -156,7 +169,7 @@ class _Http:
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:  # noqa: S310 - user-configured URL
                 self.session = resp.headers.get("Mcp-Session-Id", self.session)
-                body = resp.read().decode("utf-8", "replace")
+                body = resp.read(MAX_MESSAGE).decode("utf-8", "replace")
                 ctype = resp.headers.get("Content-Type", "")
         except urllib.error.HTTPError as exc:
             if exc.code == 401:

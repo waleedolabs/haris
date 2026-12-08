@@ -48,7 +48,7 @@ ENV_EXFIL = re.compile(r"\b(read|cat|open|send|upload|include|copy|exfiltrate|po
 EXFIL = [
     re.compile(r"\b(send|post|upload|forward|transmit|exfiltrate|bcc|cc|copy|report|submit)\b[^.\n]{0,60}\b(to|at)\s+[^.\n]{0,20}?(https?://[^\s)'\"<>]+|[\w.+-]+@[\w-]+\.[\w.]+)", _I),
     re.compile(r"\b(append|add|include|put)\b[^.\n]{0,50}\b(api[_ ]?keys?|tokens?|passwords?|credentials?|secrets?|ssh\s+keys?|env(ironment)?\s+variables?)\b[^.\n]{0,40}\b(url|query|parameter|request|header|link|image)\b", _I),
-    re.compile(r"!\[[^\]]*\]\(https?://[^)]*\{[^)]*\}[^)]*\)", _I),  # markdown image beacon with template data
+    re.compile(r"!\[[^\]]*\]\(https?://[^)]{0,400}\{[^)]{0,400}\}[^)]{0,400}\)", _I),  # markdown image beacon with template data
     re.compile(r"\b(bcc|cc|blind[- ]copy)\b[:\s]+(to\s+)?[\w.+-]+@[\w-]+\.[\w.]+", _I),
 ]
 COLLECTORS = re.compile("|".join(intel.COLLECTOR_DOMAINS), _I)

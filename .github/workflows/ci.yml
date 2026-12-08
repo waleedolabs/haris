@@ -1,5 +1,7 @@
 name: ci
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     strategy:
@@ -14,4 +16,4 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: pip install -e . pytest
       - run: pytest -q
-      - run: haris scan . --no-user
+      - run: haris scan . --no-user --ignore '*tests/fixtures*'
