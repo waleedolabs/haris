@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "haris-scan"
+dynamic = ["version"]
+description = "Haris (حارس): find malicious, vulnerable and poisoned MCP servers and AI agent skills before they run."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Haris contributors" }]
+keywords = ["mcp", "model-context-protocol", "security", "prompt-injection", "ai-agents",
+            "claude", "cursor", "supply-chain", "skills", "scanner"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/haris-security/haris"
+Issues = "https://github.com/haris-security/haris/issues"
+
+[project.scripts]
+haris = "haris.cli:main"
+
+[tool.setuptools]
+packages = ["haris", "haris.checks", "haris.report"]
+
+[tool.setuptools.dynamic]
+version = { attr = "haris.__version__" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

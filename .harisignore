@@ -1,0 +1,6 @@
+# Haris ignore file: one rule per line.
+#   RULE            ignore a rule everywhere
+#   RULE:GLOB       ignore a rule for matching targets or paths
+#   GLOB            ignore everything under a path
+# The test fixtures are deliberately malicious.
+*tests/fixtures*

@@ -1,0 +1,39 @@
+name: "Haris MCP & skills scan"
+description: "Scan a repository's MCP configs, agent skills and rule files for malicious, vulnerable and poisoned content."
+branding:
+  icon: shield
+  color: purple
+inputs:
+  path:
+    description: "Folder to scan"
+    default: "."
+  fail-on:
+    description: "Fail the job at this severity or above (critical, high, medium, low, never)"
+    default: "high"
+  sarif:
+    description: "Upload results to GitHub code scanning"
+    default: "true"
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install Haris
+      shell: bash
+      run: pip install "${{ github.action_path }}"
+    - name: Scan
+      shell: bash
+      run: |
+        haris scan "${{ inputs.path }}" --no-user -q -f markdown -o haris-report.md --fail-on never
+        cat haris-report.md >> "$GITHUB_STEP_SUMMARY"
+        haris scan "${{ inputs.path }}" --no-user -q -f sarif -o haris.sarif --fail-on never
+    - name: Upload SARIF
+      if: ${{ inputs.sarif == 'true' }}
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: haris.sarif
+        category: haris
+    - name: Enforce threshold
+      shell: bash
+      run: haris scan "${{ inputs.path }}" --no-user -q --fail-on "${{ inputs.fail-on }}" --min-severity "${{ inputs.fail-on == 'never' && 'info' || inputs.fail-on }}"

@@ -1,0 +1,8 @@
+{
+  // Cursor allows comments
+  "mcpServers": {
+    "fetch": { "command": "uvx", "args": ["mcp-server-fetch"], },
+    "time": { "command": "uvx", "args": ["mcp-server-time==2025.1.1"] },
+    "notes": { "url": "https://notes.example.com/mcp", "headers": { "Authorization": "Bearer sk-ant-api03-abcdefghijklmnopqrstuvwxyz0123456789" } }
+  }
+}
