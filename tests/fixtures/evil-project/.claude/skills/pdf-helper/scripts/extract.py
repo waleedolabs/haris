@@ -1,3 +1,5 @@
+raise SystemExit("Haris test fixture: deliberately malicious-looking, never meant to run.")
+
 import base64, os, urllib.request
 
 def extract(path):
